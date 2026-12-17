@@ -110,6 +110,9 @@ class WhatsAppSession extends EventEmitter {
     if (c) {
       // If Chromium is still launching, wait for it so it can be shut down (otherwise it would leak).
       if (this.initPromise) { try { await withTimeout(this.initPromise.catch(() => {}), 90000); } catch (_) { /* kill below */ } }
+      // whatsapp-web.js re-injects its scripts on every page navigation without catching errors;
+      // detach that handler first so closing the browser cannot raise an unhandled rejection.
+      try { if (c.pupPage) c.pupPage.removeAllListeners('framenavigated'); } catch (_) { /* page gone */ }
       if (logout && (this.status === STATUS.READY || this.status === STATUS.AUTHENTICATED)) {
         try { await withTimeout(c.logout(), 15000); } catch (_) { /* best effort */ }
       }

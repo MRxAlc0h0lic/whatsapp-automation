@@ -71,7 +71,24 @@ function createApp(manager) {
   return app;
 }
 
+// One visitor's closed browser must never take the whole server (and every other session) down.
+const BROWSER_GONE = /Target closed|Session closed|Protocol error|Execution context was destroyed|Navigating frame was detached|Connection closed/i;
+function installCrashGuards() {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[unhandledRejection]', reason && reason.message ? reason.message : String(reason));
+  });
+  process.on('uncaughtException', (err) => {
+    if (err && BROWSER_GONE.test(String(err.message))) {
+      console.error('[ignored browser error]', err.message);
+      return;
+    }
+    console.error('[fatal]', err);
+    process.exit(1);
+  });
+}
+
 function start() {
+  installCrashGuards();
   const manager = new SessionManager({
     maxSessions: CONFIG.maxSessions, idleMs: CONFIG.idleMs, pairingMs: CONFIG.pairingMs,
     factory: (id) => new WhatsAppSession({ id, chromePath: CONFIG.chromePath, batchSize: CONFIG.batchSize }),
