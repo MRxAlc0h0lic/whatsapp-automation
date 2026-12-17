@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhatsApp Class Group Builder</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>WhatsApp Class Group Builder</h1>
+    <p class="sub">Create a WhatsApp group for your students in three steps <span class="ar" lang="ar" dir="rtl">أنشئ مجموعة واتساب لطلابك في ثلاث خطوات</span></p>
+  </header>
+
+  <main>
+    <section class="card" id="card-connect">
+      <h2><span class="step">1</span> Connect your WhatsApp <span class="ar" lang="ar" dir="rtl">ربط واتساب</span></h2>
+      <p class="notice">
+        Your WhatsApp is linked <b>temporarily</b> to this server. It is unlinked automatically when the group is created,
+        when you press <b>Finish &amp; Disconnect</b>, or after a period of inactivity. Phone numbers are not saved.
+        <span class="ar" lang="ar" dir="rtl">يُربط حسابك مؤقتًا بهذا الخادم ويُفصل تلقائيًا بعد إنشاء المجموعة أو عند الضغط على إنهاء، ولا يتم حفظ الأرقام.</span>
+      </p>
+      <div class="row between">
+        <span id="badge" class="badge off">DISCONNECTED</span>
+        <span id="account" class="muted"></span>
+      </div>
+
+      <div id="code-box" class="hidden">
+        <label for="code">Access code <span class="ar" lang="ar">رمز الدخول</span></label>
+        <input id="code" type="text" autocomplete="off" placeholder="Given to you by the organiser">
+      </div>
+
+      <div id="qr-box" class="qr-box hidden">
+        <img id="qr" alt="WhatsApp QR code" width="260" height="260">
+        <p class="muted">On your phone: WhatsApp → <b>Linked devices</b> → <b>Link a device</b>, then scan.<br>
+          <span class="ar" lang="ar" dir="rtl">من واتساب: الأجهزة المرتبطة ← ربط جهاز، ثم امسح الرمز.</span></p>
+      </div>
+      <p id="state-msg" class="muted"></p>
+      <div class="row">
+        <button id="btn-connect" class="primary-sm">Connect WhatsApp <span class="ar" lang="ar">ربط واتساب</span></button>
+        <button id="btn-finish" class="danger hidden">Finish &amp; Disconnect <span class="ar" lang="ar">إنهاء وفصل الحساب</span></button>
+      </div>
+    </section>
+
+    <section class="card" id="card-build">
+      <h2><span class="step">2</span> Group Builder <span class="ar" lang="ar" dir="rtl">إعداد المجموعة</span></h2>
+      <label for="group-name">Group name <span class="ar" lang="ar">اسم المجموعة</span></label>
+      <input id="group-name" type="text" maxlength="100" placeholder="Business Technology - Batch 2026">
+
+      <label for="numbers">Student phone numbers <span class="ar" lang="ar">أرقام الطلاب</span></label>
+      <textarea id="numbers" rows="9" placeholder="01012345678&#10;+20 111 222 3333&#10;0100-555-6677, 01234567890"></textarea>
+      <div class="row between">
+        <label class="file-btn">Upload .txt / .csv <span class="ar" lang="ar">رفع ملف</span>
+          <input id="file" type="file" accept=".txt,.csv,text/plain,text/csv" hidden>
+        </label>
+        <span id="counter" class="counter">0 valid numbers</span>
+      </div>
+      <details id="skipped-box" class="hidden"><summary id="skipped-sum"></summary><ul id="skipped-list"></ul></details>
+
+      <label class="check">
+        <input id="consent" type="checkbox">
+        <span>Everyone on this list agreed to be added to this group.
+          <span class="ar" lang="ar" dir="rtl">أؤكد أن جميع الأرقام وافقت على الإضافة للمجموعة.</span></span>
+      </label>
+      <button id="btn-create" class="primary" disabled>Create Group &amp; Add Students <span class="ar" lang="ar">إنشاء المجموعة وإضافة الطلاب</span></button>
+      <p id="form-error" class="error hidden"></p>
+    </section>
+
+    <section class="card" id="card-run">
+      <h2><span class="step">3</span> Live Log &amp; Summary <span class="ar" lang="ar" dir="rtl">السجل والنتيجة</span></h2>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <p id="progress-text" class="muted">Waiting to start…</p>
+
+      <div id="summary" class="summary hidden">
+        <div class="stat ok"><b id="s-added">0</b><span>Added <i class="ar" lang="ar">تمت الإضافة</i></span></div>
+        <div class="stat warn"><b id="s-pending">0</b><span>Invite / Pending <i class="ar" lang="ar">دعوة / معلّق</i></span></div>
+        <div class="stat bad"><b id="s-failed">0</b><span>Failed <i class="ar" lang="ar">فشل</i></span></div>
+      </div>
+      <p id="invite" class="hidden"></p>
+      <p id="closed-msg" class="notice hidden"></p>
+
+      <div class="table-wrap">
+        <table id="results" class="hidden">
+          <thead><tr><th>Number</th><th>Result</th><th>Details</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>Each visitor gets a private, temporary WhatsApp session. <span class="ar" lang="ar" dir="rtl">لكل مستخدم جلسة خاصة ومؤقتة.</span></footer>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

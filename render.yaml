@@ -1,0 +1,17 @@
+# Render Blueprint: one-click deploy. Dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: whatsapp-automation
+    runtime: docker
+    plan: free            # free tier has 512 MB RAM -> keep MAX_SESSIONS at 1
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: MAX_SESSIONS
+        value: "1"        # raise to 2-3 on a paid plan with 1-2 GB RAM
+      - key: IDLE_MINUTES
+        value: "10"
+      - key: QR_MINUTES
+        value: "5"
+      - key: ACCESS_CODE  # optional: set a code in the dashboard to keep strangers out
+        sync: false
