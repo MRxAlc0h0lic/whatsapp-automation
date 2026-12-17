@@ -103,6 +103,7 @@ Environment variables (all optional; see `.env.example`):
 | "Server is busy" | Everyone's slot is taken. Wait a few minutes, or raise `MAX_SESSIONS` on a bigger plan. |
 | Session dies on Render/Railway | Usually out of memory: lower `MAX_SESSIONS` or use a plan with more RAM. |
 | QR never appears | Wait up to a minute; if it still fails check the service logs for the Chromium error. |
+| "Could not create the group …" | WhatsApp changes the internals of WhatsApp Web often, and whatsapp-web.js can break. The message now contains the real reason and the WhatsApp Web version. The app first tries the library, then a built-in fallback that looks for the group-creation code itself. If both fail, run `npm update whatsapp-web.js`, and report the message (see the server console line starting with `[createGroup failed]`). |
 
 ## Architecture (for academic submission)
 

@@ -17,6 +17,67 @@ const randomDelay = (minMs, maxMs) => sleep(minMs + Math.floor(Math.random() * (
 const errMsg = (e) => (e && e.message ? e.message : String(e));
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
+
+/**
+ * Runs INSIDE the WhatsApp Web page. whatsapp-web.js hard-codes the module name "WAWebGroupCreateJob" and
+ * swallows every error (it returns the string "CreateGroupError..."). WhatsApp renames internal modules
+ * often, so this fallback searches for any module that exports createGroup() and reports the real error.
+ */
+async function createGroupInPage(title, jids) {
+  const diag = { waVersion: window.Debug && window.Debug.VERSION, module: null, attempts: [] };
+  try {
+    const req = window.require;
+    const map = req('__debug').modulesMap;
+    let mod = null;
+    const probe = (n) => {
+      try { const m = req(n); if (m && typeof m.createGroup === 'function') { mod = m; diag.module = n; return true; } } catch (_) { /* not loadable */ }
+      return false;
+    };
+    if (!probe('WAWebGroupCreateJob')) {
+      for (const n of Object.keys(map)) {
+        if (/^WAWeb.*Group.*(Job|Action|Api)$/.test(n) && probe(n)) break;
+      }
+    }
+    if (!mod) return { error: 'WhatsApp Web has no group-creation module that this app knows (WhatsApp changed its site). Update whatsapp-web.js.', diag };
+
+    const widFactory = req('WAWebWidFactory');
+    const exists = req('WAWebQueryExistsJob');
+    const wids = [];
+    for (const j of jids) {
+      const w = widFactory.createWid(j);
+      const r = await exists.queryWidExists(w);
+      if (r && r.wid) wids.push({ phoneNumber: w });
+    }
+    if (wids.length === 0) return { error: 'None of the numbers are registered on WhatsApp.', diag };
+
+    const base = { memberAddMode: false, membershipApprovalMode: false, announce: false, restrict: false, ephemeralDuration: 0 };
+    const shapes = [
+      { ...base, addressingModeOverride: 'lid', title },
+      { ...base, title },
+      { ...base, addressingModeOverride: 'lid', subject: title },
+    ];
+    let result = null;
+    for (const opts of shapes) {
+      try { result = await mod.createGroup(opts, wids); if (result && result.wid) break; diag.attempts.push('empty result'); }
+      catch (e) { diag.attempts.push(String((e && e.message) || e).slice(0, 160)); }
+    }
+    if (!result || !result.wid) return { error: 'WhatsApp rejected the group creation request.', diag };
+
+    const data = {};
+    for (const p of result.participants || []) {
+      let wid = p.wid;
+      try { if (wid && wid.server === 'lid') wid = req('WAWebApiContact').getPhoneNumber(wid) || wid; } catch (_) { /* keep lid */ }
+      const id = wid && (wid._serialized || wid.$1);
+      if (!id) continue;
+      const statusCode = p.error || 200;
+      data[id] = { statusCode, message: statusCode === 200 ? 'added' : `status ${statusCode}`, isGroupCreator: p.type === 'superadmin', isInviteV4Sent: false };
+    }
+    return { title, gid: { _serialized: result.wid._serialized || result.wid.$1 }, participants: data, diag };
+  } catch (e) {
+    return { error: `Group creation script failed: ${String((e && e.message) || e).slice(0, 200)}`, diag };
+  }
+}
+
 /**
  * One isolated WhatsApp Web session (its own Chromium) for ONE visitor.
  * Nothing is stored on disk (NoAuth): when the session is destroyed the professor's
@@ -174,8 +235,7 @@ class WhatsAppSession extends EventEmitter {
 
       step(`Creating group "${title}"...`);
       const first = batches.shift();
-      const created = await this.client.createGroup(title, first.map((p) => p.jid));
-      if (!created || !created.gid) throw new Error('WhatsApp did not create the group.');
+      const created = await this._createGroupRaw(title, first.map((p) => p.jid));
       report.groupId = created.gid._serialized;
       this._record(report, first, created.participants);
       step(`Group created with ${first.length} first member(s)`, first.length);
@@ -206,6 +266,7 @@ class WhatsAppSession extends EventEmitter {
       this._progress({ phase: 'done', done: total * 2, total: total * 2, message: 'Finished' });
     } catch (e) {
       report.error = errMsg(e);
+      if (e && e.diagnostic) report.diagnostic = e.diagnostic;
       this._progress({ phase: 'error', done, total: total * 2, message: report.error });
     } finally {
       this.busy = false;
@@ -216,6 +277,27 @@ class WhatsAppSession extends EventEmitter {
       requested: total, added: report.added.length, pending: report.pending.length, failed: report.failed.length,
     };
     return report;
+  }
+
+
+  /**
+   * Creates the group. Tries whatsapp-web.js first; if that fails (it hides the real reason), runs the
+   * fallback inside the page and throws an Error that carries the real reason and diagnostics.
+   */
+  async _createGroupRaw(title, jids) {
+    let libResult;
+    try { libResult = await this.client.createGroup(title, jids); } catch (e) { libResult = `CreateGroupError: ${errMsg(e)}`; }
+    if (libResult && libResult.gid) return libResult;
+
+    const libMsg = typeof libResult === 'string' ? libResult : 'no result';
+    let alt;
+    try { alt = await this.client.pupPage.evaluate(createGroupInPage, title, jids); } catch (e) { alt = { error: `fallback failed: ${errMsg(e)}` }; }
+    if (alt && alt.gid) return alt;
+
+    const err = new Error(`Could not create the group. ${alt && alt.error ? alt.error : 'Unknown error.'} (library said: ${libMsg})`);
+    err.diagnostic = alt && alt.diag;
+    console.error('[createGroup failed]', err.message, JSON.stringify(err.diagnostic || {}));
+    throw err;
   }
 
   /** Maps WhatsApp's per-participant result codes onto added / pending / failed. */
@@ -240,4 +322,4 @@ class WhatsAppSession extends EventEmitter {
   }
 }
 
-module.exports = { WhatsAppSession, STATUS };
+module.exports = { WhatsAppSession, STATUS, createGroupInPage };
